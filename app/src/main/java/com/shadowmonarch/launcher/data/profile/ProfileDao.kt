@@ -12,7 +12,7 @@ interface ProfileDao {
     @Query("SELECT * FROM profiles ORDER BY nickname")
     fun observeProfiles(): Flow<List<ProfileEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.ABIGNORE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(profile: ProfileEntity)
 
     @Update
