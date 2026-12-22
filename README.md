@@ -1,8 +1,8 @@
 # Shadow Monarch Launcher
 
-Android launcher foundation for Minecraft Java Edition with an original Shadow Monarch-inspired visual theme.
+Native Android launcher foundation for Minecraft Java Edition with an original Shadow Monarch-inspired visual theme.
 
-**Current status: Stage 1 foundation only.** The application has no Minecraft catalog, Java runtime, downloader, renderer, or real launch implementation.
+**Current status: Stage 2 in progress.** The app can fetch Mojang's official release/snapshot version manifest and persist a selected version. Version selection does not install game files or make PLAY launchable.
 
 ## Technology
 
@@ -21,20 +21,20 @@ Android launcher foundation for Minecraft Java Edition with an original Shadow M
 - Original dark purple/blue launcher theme, splash screen, and adaptive launcher icon
 - Default offline profile: `SungJinWoo`
 - Minecraft Java username validation
-- Persistent nickname, RAM allocation, graphics preset, resolution, and version placeholder
+- Persistent nickname, RAM allocation, graphics preset, resolution, and selected version
 - Persistent local offline profiles with profile selection and creation
 - Settings screen
 - Safe RAM slider with a 1–2 GB recommendation for 4 GB devices
-- Clearly unavailable version catalog and PLAY status
+- Official Mojang release and snapshot catalog with explicit loading and retry errors
+- PLAY remains unavailable until a compatible Android Java runtime, installed game files, and renderer are implemented
 
 ## Explicit limitations
 
-- PLAY does not start Minecraft.
-- No Microsoft account authentication is implemented.
-- No official Minecraft version metadata is downloaded.
-- No Java runtime is installed or selected.
-- No game files, libraries, assets, native libraries, renderer, or input bridge are installed.
-- These components are intentionally deferred to later stages.
+- Selecting a catalog version only saves its ID; it does not install or launch Minecraft.
+- No Microsoft account authentication is implemented; profiles are offline only.
+- Version metadata, client JARs, libraries, assets, native libraries, and checksums are not downloaded yet.
+- No compatible Java runtime, game process, renderer, or input bridge is installed.
+- Mods, resource packs, shaders, and HUD controls are not yet implemented.
 
 ## Build locally
 
@@ -54,6 +54,6 @@ The debug APK is created at `app/build/outputs/apk/debug/app-debug.apk`.
 
 For a 4 GB RAM Redmi 10C, use 1–2 GB for Minecraft Java. Do not allocate all device RAM. Android and system services need memory for stability and thermal control.
 
-## Next stage
+## Next implementation steps
 
-Stage 2 will add the official Minecraft version manifest, metadata parsing, download management, checksum verification, storage checks, and installed-version state.
+Continue toward a real launch by downloading and verifying official version metadata and game files, then integrate and validate an Android-compatible Java runtime and renderer. Do not mark PLAY available until an actual game launch succeeds.

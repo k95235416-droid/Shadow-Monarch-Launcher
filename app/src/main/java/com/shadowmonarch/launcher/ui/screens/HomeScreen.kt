@@ -19,12 +19,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,6 +44,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,13 +70,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shadowmonarch.launcher.domain.UsernameValidator
 import com.shadowmonarch.launcher.ui.LauncherUiState
 import com.shadowmonarch.launcher.ui.theme.CardBlack
 import com.shadowmonarch.launcher.ui.theme.DeepViolet
 import com.shadowmonarch.launcher.ui.theme.ElectricViolet
 import com.shadowmonarch.launcher.ui.theme.MidnightBlue
 import com.shadowmonarch.launcher.ui.theme.MonarchPurple
-import com.shadowmonarch.launcher.domain.UsernameValidator
 import com.shadowmonarch.launcher.ui.theme.Obsidian
 
 @Composable
@@ -83,6 +87,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onNicknameChange: (String) -> Unit,
     onVersionChange: (String) -> Unit,
+    onRefreshVersions: () -> Unit,
     onNoticeDismiss: () -> Unit,
     onSelectProfile: (String) -> Unit,
     onAddProfile: (String) -> Unit
@@ -111,7 +116,8 @@ fun HomeScreen(
                     )
                     LaunchSections(
                         modifier = Modifier.weight(0.58f).fillMaxHeight(),
-                        onOpenSettings = onOpenSettings
+                        onOpenSettings = onOpenSettings,
+                        onOpenVersions = { showVersionMenu = true }
                     )
                 }
             } else {
@@ -131,7 +137,8 @@ fun HomeScreen(
                     )
                     LaunchSections(
                         modifier = Modifier.weight(0.9f).fillMaxWidth(),
-                        onOpenSettings = onOpenSettings
+                        onOpenSettings = onOpenSettings,
+                        onOpenVersions = { showVersionMenu = true }
                     )
                 }
             }
@@ -154,18 +161,46 @@ fun HomeScreen(
         if (showVersionMenu) {
             AlertDialog(
                 onDismissRequest = { showVersionMenu = false },
-                title = { Text("Minecraft version") },
+                title = { Text("Minecraft versions") },
                 text = {
-                    Column {
-                        Text("The official version catalog will be connected in Stage 2.")
-                        Spacer(Modifier.height(12.dp))
-                        TextButton(onClick = {
-                            onVersionChange("Version catalog not connected")
-                            showVersionMenu = false
-                        }) { Text("Keep catalog unavailable") }
+                    Column(Modifier.fillMaxWidth()) {
+                        Text("Official Mojang releases and snapshots. Selecting a version saves it only; game files are not installed.")
+                        Spacer(Modifier.height(8.dp))
+                        when {
+                            state.isLoadingVersions -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(10.dp))
+                                Text("Loading official catalog…")
+                            }
+                            state.versionCatalogError != null -> Column {
+                                Text(state.versionCatalogError, color = MaterialTheme.colorScheme.error)
+                                TextButton(onClick = onRefreshVersions) { Text("RETRY") }
+                            }
+                            state.availableVersions.isEmpty() -> Text("No release or snapshot versions are available.")
+                            else -> LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                                items(state.availableVersions, key = { it.id }) { version ->
+                                    TextButton(
+                                        onClick = {
+                                            onVersionChange(version.id)
+                                            showVersionMenu = false
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(Modifier.fillMaxWidth()) {
+                                            Text(version.id, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                version.type.uppercase(),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = ElectricViolet
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 },
-                confirmButton = {}
+                confirmButton = { TextButton(onClick = { showVersionMenu = false }) { Text("CLOSE") } }
             )
         }
     }
@@ -264,7 +299,7 @@ private fun ProfileAndPlayPanel(
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        Text("STAGE 2", color = ElectricViolet, fontSize = 11.sp)
+                        Text("CATALOG", color = ElectricViolet, fontSize = 11.sp)
                     }
                 }
             }
@@ -317,9 +352,13 @@ private data class Shortcut(val title: String, val subtitle: String, val icon: I
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun LaunchSections(modifier: Modifier, onOpenSettings: () -> Unit) {
+private fun LaunchSections(
+    modifier: Modifier,
+    onOpenSettings: () -> Unit,
+    onOpenVersions: () -> Unit
+) {
     val shortcuts = listOf(
-        Shortcut("Versions", "Catalog pending", Icons.Default.Storage),
+        Shortcut("Versions", "Official catalog", Icons.Default.Storage),
         Shortcut("Mods", "Stage 5", Icons.Default.Extension),
         Shortcut("Resource Packs", "Stage 5", Icons.Default.Gamepad),
         Shortcut("Shaders", "Renderer pending", Icons.Default.SportsEsports),
@@ -344,7 +383,12 @@ private fun LaunchSections(modifier: Modifier, onOpenSettings: () -> Unit) {
         ) {
             items(shortcuts) { shortcut ->
                 Card(
-                    onClick = { if (shortcut.title == "Settings") onOpenSettings() },
+                    onClick = {
+                        when (shortcut.title) {
+                            "Versions" -> onOpenVersions()
+                            "Settings" -> onOpenSettings()
+                        }
+                    },
                     colors = CardDefaults.cardColors(containerColor = CardBlack),
                     border = BorderStroke(1.dp, Color(0x3D6F56A7)),
                     shape = RoundedCornerShape(18.dp)

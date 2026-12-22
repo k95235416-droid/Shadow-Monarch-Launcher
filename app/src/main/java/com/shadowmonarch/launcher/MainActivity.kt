@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
                             onOpenSettings = { navController.navigate("settings") },
                             onNicknameChange = launcherViewModel::updateNickname,
                             onVersionChange = launcherViewModel::updateVersion,
+                            onRefreshVersions = launcherViewModel::refreshVersions,
                             onNoticeDismiss = launcherViewModel::clearNotice,
                             onSelectProfile = launcherViewModel::selectProfile,
                             onAddProfile = launcherViewModel::addProfile

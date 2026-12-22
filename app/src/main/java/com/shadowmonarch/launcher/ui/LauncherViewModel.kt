@@ -3,12 +3,15 @@ package com.shadowmonarch.launcher.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.shadowmonarch.launcher.data.minecraft.MinecraftVersion
+import com.shadowmonarch.launcher.data.minecraft.MinecraftVersionCatalog
 import com.shadowmonarch.launcher.data.profile.ProfileDao
 import com.shadowmonarch.launcher.data.profile.ProfileEntity
 import com.shadowmonarch.launcher.data.settings.LauncherSettings
 import com.shadowmonarch.launcher.data.settings.LauncherSettingsStore
 import com.shadowmonarch.launcher.domain.UsernameValidator
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,13 +22,17 @@ import kotlinx.coroutines.launch
 data class LauncherUiState(
     val settings: LauncherSettings = LauncherSettings(),
     val profiles: List<ProfileEntity> = emptyList(),
+    val availableVersions: List<MinecraftVersion> = emptyList(),
+    val isLoadingVersions: Boolean = false,
+    val versionCatalogError: String? = null,
     val nicknameError: String? = null,
     val notice: String? = null
 )
 
 class LauncherViewModel(
     private val settingsStore: LauncherSettingsStore,
-    private val profileDao: ProfileDao
+    private val profileDao: ProfileDao,
+    private val versionCatalog: MinecraftVersionCatalog = MinecraftVersionCatalog()
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LauncherUiState())
     val uiState: StateFlow<LauncherUiState> = _uiState.asStateFlow()
@@ -49,6 +56,27 @@ class LauncherViewModel(
                             settingsStore.setNickname(selected.nickname)
                         }
                     }
+                }
+            }
+        }
+        refreshVersions()
+    }
+
+    fun refreshVersions() {
+        if (_uiState.value.isLoadingVersions) return
+        _uiState.update { it.copy(isLoadingVersions = true, versionCatalogError = null) }
+        viewModelScope.launch {
+            try {
+                val versions = versionCatalog.fetchVersions()
+                _uiState.update { it.copy(availableVersions = versions, isLoadingVersions = false) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoadingVersions = false,
+                        versionCatalogError = error.message ?: "Unable to load Mojang's version catalog."
+                    )
                 }
             }
         }
@@ -95,7 +123,9 @@ class LauncherViewModel(
     }
 
     fun updateVersion(value: String) {
-        viewModelScope.launch { settingsStore.setVersion(value) }
+        if (_uiState.value.availableVersions.any { it.id == value }) {
+            viewModelScope.launch { settingsStore.setVersion(value) }
+        }
     }
 
     fun updatePreset(value: String) {
